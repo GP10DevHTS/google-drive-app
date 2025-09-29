@@ -74,9 +74,50 @@ class GoogleDriveController extends Controller
             'uploadType' => 'multipart'
         ]);
 
-        return response()->json([
-            'message' => 'File uploaded successfully',
-            'file_id' => $file->id
-        ]);
+        return redirect('/');
+
+        // return response()->json([
+        //     'message' => 'File uploaded successfully',
+        //     'file_id' => $file->id
+        // ]);
     }
+
+
+    public function listFiles()
+{
+    $client = $this->getClient();
+    $token = session('google_token'); // later we’ll switch to DB storage
+
+    if (!$token) {
+        return response()->json(['error' => 'Google not connected'], 401);
+    }
+
+    $client->setAccessToken($token);
+
+    // Refresh token if expired
+    if ($client->isAccessTokenExpired() && isset($token['refresh_token'])) {
+        $client->fetchAccessTokenWithRefreshToken($token['refresh_token']);
+        session(['google_token' => $client->getAccessToken()]);
+    }
+
+    $driveService = new \Google\Service\Drive($client);
+
+    // Get the latest 10 files
+    $results = $driveService->files->listFiles([
+        'pageSize' => 10,
+        'fields' => 'files(id, name, mimeType, webViewLink, createdTime)'
+    ]);
+
+    $files = $results->getFiles();
+
+    if (empty($files)) {
+        return response()->json(['message' => 'No files found.']);
+    }
+
+     return view('welcome', [
+        'files' => $files
+    ]);
+    // return response()->json();
+}
+
 }
